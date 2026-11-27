@@ -1,1 +1,0 @@
-# Emergency-Hospital-Management-System
