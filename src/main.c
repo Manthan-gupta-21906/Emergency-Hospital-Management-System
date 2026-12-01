@@ -2,6 +2,8 @@
 
 static void activate(GtkApplication *app, gpointer user_data)
 {
+    (void)user_data;  // Suppress unused parameter warning
+
     GtkWidget *window;
     GtkWidget *label;
     GtkWidget *box;
