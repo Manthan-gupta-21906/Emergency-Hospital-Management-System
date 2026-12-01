@@ -99,8 +99,16 @@ int priority_queue_enqueue(PriorityQueue *queue, Patient patient)
     if (queue->size == queue->capacity)
     {
         int new_capacity = queue->capacity * 2;
-        Patient *new_patients =
+        #ifdef TESTING
+            extern int test_fail_queue_allocation;
+
+            Patient *new_patients = test_fail_queue_allocation
+            ? NULL
+            : realloc(queue->patients, new_capacity * sizeof(Patient));
+        #else
+            Patient *new_patients =
             realloc(queue->patients, new_capacity * sizeof(Patient));
+        #endif
 
         if (new_patients == NULL)
             return 0;
