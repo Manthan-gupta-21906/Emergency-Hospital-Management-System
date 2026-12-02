@@ -12,8 +12,8 @@ typedef struct
     GtkWidget *window;
     GtkWidget *content_area;
 
-    /* Stores all six sidebar navigation buttons */
-    GtkWidget *nav_buttons[6];
+    /* Stores all five sidebar navigation buttons */
+    GtkWidget *nav_buttons[5];
 
     const char *patients_filepath;
     const char *history_filepath;

@@ -14,18 +14,12 @@
 #define NAV_EMERGENCY 2
 #define NAV_DOCTORS 3
 #define NAV_BEDS 4
-#define NAV_REPORTS 5
 
 /* Function declarations */
 static void show_dashboard(AppState *state);
 static void clear_content_area(GtkWidget *content);
 static GtkWidget *create_sidebar(AppState *state);
 static void set_active_nav(AppState *state, int index);
-static void show_placeholder(
-    AppState *state,
-    const char *title,
-    const char *description
-);
 
 static GtkWidget *create_metric_card(
     const char *title,
@@ -38,7 +32,6 @@ static void on_patients_clicked(GtkButton *button, gpointer user_data);
 static void on_emergency_queue_clicked(GtkButton *button, gpointer user_data);
 static void on_doctors_clicked(GtkButton *button, gpointer user_data);
 static void on_beds_clicked(GtkButton *button, gpointer user_data);
-static void on_reports_clicked(GtkButton *button, gpointer user_data);
 
 
 /* Remove the currently displayed page */
@@ -56,7 +49,7 @@ static void clear_content_area(GtkWidget *content)
 /* Update the active sidebar button */
 static void set_active_nav(AppState *state, int index)
 {
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < 5; i++)
     {
         if (state->nav_buttons[i] == NULL)
             continue;
@@ -177,64 +170,6 @@ static void on_beds_clicked(
 }
 
 
-/* Reports navigation */
-static void on_reports_clicked(
-    GtkButton *button,
-    gpointer user_data)
-{
-    (void)button;
-
-    AppState *state = user_data;
-
-    set_active_nav(state, NAV_REPORTS);
-
-    show_placeholder(
-        state,
-        "Reports",
-        "Hospital reports and statistics will be available here."
-    );
-}
-
-
-/* Display placeholder pages */
-static void show_placeholder(
-    AppState *state,
-    const char *title,
-    const char *description)
-{
-    clear_content_area(state->content_area);
-
-    GtkWidget *heading = gtk_label_new(title);
-
-    gtk_widget_add_css_class(
-        heading,
-        "page-title"
-    );
-
-    gtk_widget_set_halign(
-        heading,
-        GTK_ALIGN_START
-    );
-
-    GtkWidget *subtitle = gtk_label_new(description);
-
-    gtk_widget_set_halign(
-        subtitle,
-        GTK_ALIGN_START
-    );
-
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        heading
-    );
-
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        subtitle
-    );
-}
-
-
 /* Create dashboard metric card */
 static GtkWidget *create_metric_card(
     const char *title,
@@ -273,7 +208,6 @@ static GtkWidget *create_metric_card(
 }
 
 
-
 /* Display dashboard */
 static void show_dashboard(AppState *state)
 {
@@ -284,7 +218,9 @@ static void show_dashboard(AppState *state)
     gtk_widget_set_halign(heading, GTK_ALIGN_START);
 
     GtkWidget *subtitle = gtk_label_new(
-        "Hospital overview and emergency status");
+        "Hospital overview and emergency status"
+    );
+
     gtk_widget_set_halign(subtitle, GTK_ALIGN_START);
 
     /* Patient statistics */
@@ -391,7 +327,6 @@ static void show_dashboard(AppState *state)
     gtk_box_append(GTK_BOX(state->content_area), doctor_heading);
     gtk_box_append(GTK_BOX(state->content_area), doctor_metrics);
 
-
     /* Bed statistics */
     int total_beds = 0;
     int occupied_beds = 0;
@@ -444,9 +379,7 @@ static void show_dashboard(AppState *state)
 
     gtk_box_append(GTK_BOX(state->content_area), bed_heading);
     gtk_box_append(GTK_BOX(state->content_area), bed_metrics);
-
 }
-
 
 
 /* Create sidebar */
@@ -486,12 +419,11 @@ static GtkWidget *create_sidebar(AppState *state)
         "Patients",
         "Emergency Queue",
         "Doctors",
-        "Beds",
-        "Reports"
+        "Beds"
     };
 
-    /* Create all six navigation buttons */
-    for (int i = 0; i < 6; i++)
+    /* Create all five navigation buttons */
+    for (int i = 0; i < 5; i++)
     {
         GtkWidget *button =
             gtk_button_new_with_label(items[i]);
@@ -548,15 +480,6 @@ static GtkWidget *create_sidebar(AppState *state)
                     button,
                     "clicked",
                     G_CALLBACK(on_beds_clicked),
-                    state
-                );
-                break;
-
-            case NAV_REPORTS:
-                g_signal_connect(
-                    button,
-                    "clicked",
-                    G_CALLBACK(on_reports_clicked),
                     state
                 );
                 break;
@@ -669,25 +592,25 @@ static void load_styles(void)
         "}"
 
         ".severity-low {"
-"  color: #16A34A;"
-"}"
+        "  color: #16A34A;"
+        "}"
 
-".doctor-name {"
-"  color: #172B4D;"
-"  font-size: 16px;"
-"  font-weight: bold;"
-"}"
+        ".doctor-name {"
+        "  color: #172B4D;"
+        "  font-size: 16px;"
+        "  font-weight: bold;"
+        "}"
 
-".doctor-specialization {"
-"  color: #64748B;"
-"  font-size: 14px;"
-"}"
+        ".doctor-specialization {"
+        "  color: #64748B;"
+        "  font-size: 14px;"
+        "}"
 
-".doctor-status {"
-"  color: #172B4D;"
-"  font-size: 13px;"
-"  font-weight: bold;"
-"}";
+        ".doctor-status {"
+        "  color: #172B4D;"
+        "  font-size: 13px;"
+        "  font-weight: bold;"
+        "}";
 
     GtkCssProvider *provider =
         gtk_css_provider_new();
@@ -709,6 +632,7 @@ static void load_styles(void)
 
 /* Application entry screen */
 
+/* Application entry screen */
 void app_activate(
     GtkApplication *app,
     gpointer user_data)
@@ -718,25 +642,34 @@ void app_activate(
     if (state == NULL || state->hospital == NULL)
         return;
 
-    /* Set the default doctor storage path if not provided */
+    /* Set default storage paths */
     if (state->doctors_filepath == NULL)
         state->doctors_filepath = "data/doctors.txt";
+
+    if (state->beds_filepath == NULL)
+        state->beds_filepath = "data/beds.txt";
 
     /* Load saved doctors */
     if (!records_load_doctors(
             state->doctors_filepath,
             state->hospital))
     {
-        g_warning("Could not load doctor records from %s",
-                  state->doctors_filepath);
+        g_warning(
+            "Could not load doctor records from %s",
+            state->doctors_filepath
+        );
     }
 
-    if (state->beds_filepath == NULL)
-    state->beds_filepath = "data/beds.txt";
-
-    if (!records_load_beds(state->beds_filepath, state->hospital))
-        g_warning("Could not load bed records from %s",
-                state->beds_filepath);
+    /* Load saved beds */
+    if (!records_load_beds(
+            state->beds_filepath,
+            state->hospital))
+    {
+        g_warning(
+            "Could not load bed records from %s",
+            state->beds_filepath
+        );
+    }
 
     load_styles();
 
@@ -748,23 +681,36 @@ void app_activate(
         "Emergency Hospital Management System"
     );
 
+    /* Fixed application window dimensions */
     gtk_window_set_default_size(
         GTK_WINDOW(state->window),
         1100,
         700
     );
 
+    gtk_window_set_resizable(
+        GTK_WINDOW(state->window),
+        FALSE
+    );
+
+    /* Main horizontal layout */
     GtkWidget *main_box =
         gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 
-    GtkWidget *sidebar =
-        create_sidebar(state);
+    gtk_widget_set_hexpand(main_box, TRUE);
+    gtk_widget_set_vexpand(main_box, TRUE);
+
+    /* Sidebar */
+    GtkWidget *sidebar = create_sidebar(state);
 
     gtk_widget_add_css_class(
         sidebar,
         "sidebar"
     );
 
+    gtk_widget_set_vexpand(sidebar, TRUE);
+
+    /* Main page content */
     GtkWidget *content =
         gtk_box_new(GTK_ORIENTATION_VERTICAL, 24);
 
@@ -772,14 +718,43 @@ void app_activate(
 
     gtk_widget_set_hexpand(content, TRUE);
 
-    gtk_widget_set_margin_top(content, 32);
-    gtk_widget_set_margin_start(content, 32);
-    gtk_widget_set_margin_end(content, 32);
-    gtk_widget_set_margin_bottom(content, 32);
+    gtk_widget_set_margin_top(content, 24);
+gtk_widget_set_margin_start(content, 24);
+gtk_widget_set_margin_end(content, 24);
+gtk_widget_set_margin_bottom(content, 24);
 
-    /* Show dashboard initially */
+    /* Scrollable content container */
+    GtkWidget *scroller =
+        gtk_scrolled_window_new();
+
+    gtk_scrolled_window_set_policy(
+        GTK_SCROLLED_WINDOW(scroller),
+        GTK_POLICY_NEVER,
+        GTK_POLICY_AUTOMATIC
+    );
+
+    gtk_scrolled_window_set_propagate_natural_width(
+        GTK_SCROLLED_WINDOW(scroller),
+        FALSE
+    );
+
+    gtk_scrolled_window_set_propagate_natural_height(
+        GTK_SCROLLED_WINDOW(scroller),
+        FALSE
+    );
+
+    gtk_widget_set_hexpand(scroller, TRUE);
+    gtk_widget_set_vexpand(scroller, TRUE);
+
+    gtk_scrolled_window_set_child(
+        GTK_SCROLLED_WINDOW(scroller),
+        content
+    );
+
+    /* Display dashboard initially */
     show_dashboard(state);
 
+    /* Assemble main layout */
     gtk_box_append(
         GTK_BOX(main_box),
         sidebar
@@ -787,7 +762,7 @@ void app_activate(
 
     gtk_box_append(
         GTK_BOX(main_box),
-        content
+        scroller
     );
 
     gtk_window_set_child(
@@ -799,4 +774,3 @@ void app_activate(
         GTK_WINDOW(state->window)
     );
 }
-
