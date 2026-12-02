@@ -13,6 +13,7 @@ void hospital_init(Hospital *hospital)
     patient_list_init(&hospital->patients);
     priority_queue_init(&hospital->emergency_queue);
     doctor_list_init(&hospital->doctors);
+    bed_list_init(&hospital->beds);
 }
 
 void hospital_destroy(Hospital *hospital)
@@ -23,6 +24,7 @@ void hospital_destroy(Hospital *hospital)
     priority_queue_destroy(&hospital->emergency_queue);
     patient_list_destroy(&hospital->patients);
     doctor_list_destroy(&hospital->doctors);
+    bed_list_destroy(&hospital->beds);
 }
 
 int hospital_register_patient(Hospital *hospital, Patient patient)
@@ -168,4 +170,73 @@ int hospital_remove_doctor(Hospital *hospital, int id)
         return 0;
 
     return doctor_remove_by_id(&hospital->doctors, id);
+}
+
+
+int hospital_register_bed(Hospital *hospital, Bed bed)
+{
+    if (hospital == NULL)
+        return 0;
+
+    return bed_register(&hospital->beds, bed);
+}
+
+int hospital_assign_bed(
+    Hospital *hospital,
+    int bed_id,
+    int patient_id)
+{
+    if (hospital == NULL)
+        return 0;
+
+    Bed *bed = bed_find_by_id(&hospital->beds, bed_id);
+    Patient *patient = patient_find_by_id(
+        &hospital->patients, patient_id);
+
+    if (bed == NULL || patient == NULL)
+        return 0;
+
+    if (bed->occupied || patient->status != PATIENT_WAITING)
+        return 0;
+
+    /* Prevent one patient from occupying multiple beds. */
+    BedNode *current = hospital->beds.head;
+
+    while (current != NULL)
+    {
+        if (current->data.occupied &&
+            current->data.patient_id == patient_id)
+            return 0;
+
+        current = current->next;
+    }
+
+    bed->occupied = 1;
+    bed->patient_id = patient_id;
+
+    return 1;
+}
+
+int hospital_release_bed(Hospital *hospital, int bed_id)
+{
+    if (hospital == NULL)
+        return 0;
+
+    Bed *bed = bed_find_by_id(&hospital->beds, bed_id);
+
+    if (bed == NULL || !bed->occupied)
+        return 0;
+
+    bed->occupied = 0;
+    bed->patient_id = 0;
+
+    return 1;
+}
+
+int hospital_remove_bed(Hospital *hospital, int bed_id)
+{
+    if (hospital == NULL)
+        return 0;
+
+    return bed_remove_by_id(&hospital->beds, bed_id);
 }

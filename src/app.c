@@ -6,6 +6,7 @@
 #include "emergency_ui.h"
 #include "doctor_ui.h"
 #include "records.h"
+#include "bed_ui.h"
 
 /* Sidebar page indexes */
 #define NAV_DASHBOARD 0
@@ -165,11 +166,13 @@ static void on_beds_clicked(
     AppState *state = user_data;
 
     set_active_nav(state, NAV_BEDS);
+    clear_content_area(state->content_area);
 
-    show_placeholder(
-        state,
-        "Beds",
-        "Hospital bed management will be available here."
+    GtkWidget *page = bed_ui_create(state);
+
+    gtk_box_append(
+        GTK_BOX(state->content_area),
+        page
     );
 }
 
@@ -387,6 +390,61 @@ static void show_dashboard(AppState *state)
     gtk_box_append(GTK_BOX(state->content_area), metrics);
     gtk_box_append(GTK_BOX(state->content_area), doctor_heading);
     gtk_box_append(GTK_BOX(state->content_area), doctor_metrics);
+
+
+    /* Bed statistics */
+    int total_beds = 0;
+    int occupied_beds = 0;
+    int available_beds = 0;
+
+    BedNode *bed = state->hospital->beds.head;
+
+    while (bed != NULL)
+    {
+        total_beds++;
+
+        if (bed->data.occupied)
+            occupied_beds++;
+        else
+            available_beds++;
+
+        bed = bed->next;
+    }
+
+    char total_bed_count[32];
+    char occupied_bed_count[32];
+    char available_bed_count[32];
+
+    snprintf(total_bed_count, sizeof(total_bed_count),
+             "%d", total_beds);
+
+    snprintf(occupied_bed_count, sizeof(occupied_bed_count),
+             "%d", occupied_beds);
+
+    snprintf(available_bed_count, sizeof(available_bed_count),
+             "%d", available_beds);
+
+    GtkWidget *bed_heading =
+        gtk_label_new("Bed Overview");
+
+    gtk_widget_add_css_class(bed_heading, "section-title");
+    gtk_widget_set_halign(bed_heading, GTK_ALIGN_START);
+
+    GtkWidget *bed_metrics =
+        gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
+
+    gtk_box_append(GTK_BOX(bed_metrics),
+        create_metric_card("Total Beds", total_bed_count));
+
+    gtk_box_append(GTK_BOX(bed_metrics),
+        create_metric_card("Beds in Use", occupied_bed_count));
+
+    gtk_box_append(GTK_BOX(bed_metrics),
+        create_metric_card("Available Beds", available_bed_count));
+
+    gtk_box_append(GTK_BOX(state->content_area), bed_heading);
+    gtk_box_append(GTK_BOX(state->content_area), bed_metrics);
+
 }
 
 
@@ -672,6 +730,13 @@ void app_activate(
         g_warning("Could not load doctor records from %s",
                   state->doctors_filepath);
     }
+
+    if (state->beds_filepath == NULL)
+    state->beds_filepath = "data/beds.txt";
+
+    if (!records_load_beds(state->beds_filepath, state->hospital))
+        g_warning("Could not load bed records from %s",
+                state->beds_filepath);
 
     load_styles();
 

@@ -18,6 +18,7 @@ typedef struct
     const char *patients_filepath;
     const char *history_filepath;
     const char *doctors_filepath;
+    const char *beds_filepath;
 
 } AppState;
 

@@ -455,3 +455,235 @@ int records_save_doctors(const char *filepath, const DoctorList *doctors)
 
     return 1;
 }
+
+
+int records_save_beds(const char *filepath, const BedList *beds)
+{
+    if (filepath == NULL || filepath[0] == '\0' || beds == NULL)
+        return 0;
+
+    char temp_path[512];
+
+    int path_length =
+        snprintf(temp_path, sizeof(temp_path), "%s.tmp", filepath);
+
+    if (path_length < 0 || (size_t)path_length >= sizeof(temp_path))
+        return 0;
+
+    FILE *file = fopen(temp_path, "w");
+
+    if (file == NULL)
+        return 0;
+
+    int success = 1;
+
+    if (fprintf(file, "id|ward|occupied|patient_id\n") < 0)
+        success = 0;
+
+    for (BedNode *current = beds->head;
+         success && current != NULL;
+         current = current->next)
+    {
+        Bed bed = current->data;
+
+        if (bed.id <= 0 ||
+            (bed.occupied != 0 && bed.occupied != 1) ||
+            bed.ward[0] == '\0' ||
+            contains_invalid_delimiter(bed.ward) ||
+            (bed.occupied && bed.patient_id <= 0) ||
+            (!bed.occupied && bed.patient_id != 0))
+        {
+            success = 0;
+            break;
+        }
+
+        if (fprintf(file, "%d|%s|%d|%d\n",
+                    bed.id,
+                    bed.ward,
+                    bed.occupied,
+                    bed.patient_id) < 0)
+        {
+            success = 0;
+        }
+    }
+
+    if (fclose(file) != 0)
+        success = 0;
+
+    if (!success)
+    {
+        remove(temp_path);
+        return 0;
+    }
+
+    if (rename(temp_path, filepath) != 0)
+    {
+        remove(temp_path);
+        return 0;
+    }
+
+    return 1;
+}
+
+
+int records_load_beds(const char *filepath, Hospital *hospital)
+{
+    if (filepath == NULL || filepath[0] == '\0' || hospital == NULL)
+        return 0;
+
+    FILE *file = fopen(filepath, "r");
+
+    if (file == NULL)
+        return errno == ENOENT;
+
+    char line[512];
+
+    if (fgets(line, sizeof(line), file) == NULL)
+    {
+        fclose(file);
+        return 0;
+    }
+
+    line[strcspn(line, "\r\n")] = '\0';
+
+    if (strcmp(line, "id|ward|occupied|patient_id") != 0)
+    {
+        fclose(file);
+        return 0;
+    }
+
+    BedList temp_beds;
+    bed_list_init(&temp_beds);
+
+    int success = 1;
+
+    while (fgets(line, sizeof(line), file) != NULL)
+    {
+        if (strchr(line, '\n') == NULL && !feof(file))
+        {
+            success = 0;
+            break;
+        }
+
+        line[strcspn(line, "\r\n")] = '\0';
+
+        if (line[0] == '\0')
+        {
+            success = 0;
+            break;
+        }
+
+        char *id_text = strtok(line, "|");
+        char *ward = strtok(NULL, "|");
+        char *occupied_text = strtok(NULL, "|");
+        char *patient_id_text = strtok(NULL, "|");
+
+        if (id_text == NULL || ward == NULL ||
+            occupied_text == NULL || patient_id_text == NULL ||
+            strtok(NULL, "|") != NULL)
+        {
+            success = 0;
+            break;
+        }
+
+        char *end;
+
+        long id = strtol(id_text, &end, 10);
+        if (*id_text == '\0' || *end != '\0' || id <= 0 || id > INT_MAX)
+        {
+            success = 0;
+            break;
+        }
+
+        long occupied = strtol(occupied_text, &end, 10);
+        if (*occupied_text == '\0' || *end != '\0' ||
+            (occupied != 0 && occupied != 1))
+        {
+            success = 0;
+            break;
+        }
+
+        long patient_id = strtol(patient_id_text, &end, 10);
+        if (*patient_id_text == '\0' || *end != '\0' ||
+            patient_id < 0 || patient_id > INT_MAX)
+        {
+            success = 0;
+            break;
+        }
+
+        if (ward[0] == '\0' ||
+            strlen(ward) >= MAX_WARD_LENGTH ||
+            contains_invalid_delimiter(ward))
+        {
+            success = 0;
+            break;
+        }
+
+        if ((occupied && patient_id <= 0) ||
+            (!occupied && patient_id != 0))
+        {
+            success = 0;
+            break;
+        }
+
+        if (occupied)
+        {
+            Patient *patient = patient_find_by_id(
+                &hospital->patients, (int)patient_id);
+
+            if (patient == NULL || patient->status != PATIENT_WAITING)
+            {
+                success = 0;
+                break;
+            }
+
+            BedNode *current = temp_beds.head;
+
+            while (current != NULL)
+            {
+                if (current->data.occupied &&
+                    current->data.patient_id == patient_id)
+                {
+                    success = 0;
+                    break;
+                }
+
+                current = current->next;
+            }
+
+            if (!success)
+                break;
+        }
+
+        Bed bed = {
+            .id = (int)id,
+            .occupied = (int)occupied,
+            .patient_id = (int)patient_id
+        };
+
+        snprintf(bed.ward, sizeof(bed.ward), "%s", ward);
+
+        if (!bed_register(&temp_beds, bed))
+        {
+            success = 0;
+            break;
+        }
+    }
+
+    if (ferror(file))
+        success = 0;
+
+    if (fclose(file) != 0)
+        success = 0;
+
+    if (!success)
+    {
+        bed_list_destroy(&temp_beds);
+        return 0;
+    }
+
+    bed_list_destroy(&hospital->beds);
+    hospital->beds = temp_beds;
+
+    return 1;
+}
