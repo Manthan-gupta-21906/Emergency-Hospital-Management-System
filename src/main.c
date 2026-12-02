@@ -7,6 +7,7 @@
 
 #define PATIENTS_FILE "data/patients.txt"
 #define HISTORY_FILE "data/history.txt"
+#define BEDS_FILE "data/beds.txt"
 
 int main(int argc, char **argv)
 {
@@ -36,8 +37,9 @@ int main(int argc, char **argv)
     AppState state = {
     .hospital = &hospital,
     .patients_filepath = PATIENTS_FILE,
-    .history_filepath = HISTORY_FILE
-    };
+    .history_filepath = HISTORY_FILE,
+    .beds_filepath = BEDS_FILE
+};
 
     g_signal_connect(
         app,

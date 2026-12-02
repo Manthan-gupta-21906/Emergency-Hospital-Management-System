@@ -5,12 +5,14 @@
 #include "patient.h"
 #include "queue.h"
 #include "doctor.h"
+#include "bed.h"
 
 typedef struct
 {
     PatientList patients;
     PriorityQueue emergency_queue;
     DoctorList doctors;
+    BedList beds;
 } Hospital;
 
 void hospital_init(Hospital *hospital);
@@ -33,5 +35,17 @@ int hospital_register_doctor(Hospital *hospital, Doctor doctor);
 Doctor *hospital_find_doctor(Hospital *hospital, int id);
 
 int hospital_remove_doctor(Hospital *hospital, int id);
+
+int hospital_register_bed(Hospital *hospital, Bed bed);
+
+int hospital_assign_bed(
+    Hospital *hospital,
+    int bed_id,
+    int patient_id
+);
+
+int hospital_release_bed(Hospital *hospital, int bed_id);
+
+int hospital_remove_bed(Hospital *hospital, int bed_id);
 
 #endif
