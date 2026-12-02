@@ -1,4 +1,4 @@
-
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include "patient.h"
@@ -108,6 +108,7 @@ int patient_register(PatientList *list, Patient patient)
         return 0;
 
     patient.arrival_order = list->next_arrival_order++;
+    
 
     new_node->data = patient;
     new_node->next = NULL;
@@ -121,4 +122,27 @@ int patient_register(PatientList *list, Patient patient)
     list->size++;
 
     return 1;
+}
+
+int patient_generate_next_id(const PatientList *list)
+{
+    int max_id = 0;
+
+    if (list == NULL)
+        return -1;
+
+    PatientNode *current = list->head;
+
+    while (current != NULL)
+    {
+        if (current->data.id > max_id)
+            max_id = current->data.id;
+
+        current = current->next;
+    }
+
+    if (max_id == INT_MAX)
+        return -1;
+
+    return max_id + 1;
 }

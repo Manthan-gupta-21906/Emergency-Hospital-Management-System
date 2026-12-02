@@ -1,1 +1,5 @@
-id|name|age|complaint|severity
+id|name|age|complaint|severity|status
+1|chetan|19|dengue|5|WAITING
+2|patient 2|34|fever|1|WAITING
+3|patient 3|45|xyz|3|WAITING
+4|patient 4|56|abc|5|WAITING
