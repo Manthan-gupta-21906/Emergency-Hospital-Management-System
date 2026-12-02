@@ -4,6 +4,8 @@
 #include "app.h"
 #include "patient_ui.h"
 #include "emergency_ui.h"
+#include "doctor_ui.h"
+#include "records.h"
 
 /* Sidebar page indexes */
 #define NAV_DASHBOARD 0
@@ -142,11 +144,13 @@ static void on_doctors_clicked(
     AppState *state = user_data;
 
     set_active_nav(state, NAV_DOCTORS);
+    clear_content_area(state->content_area);
 
-    show_placeholder(
-        state,
-        "Doctors",
-        "Doctor management will be available here."
+    GtkWidget *page = doctor_ui_create(state);
+
+    gtk_box_append(
+        GTK_BOX(state->content_area),
+        page
     );
 }
 
@@ -266,158 +270,125 @@ static GtkWidget *create_metric_card(
 }
 
 
+
 /* Display dashboard */
 static void show_dashboard(AppState *state)
 {
     clear_content_area(state->content_area);
 
     GtkWidget *heading = gtk_label_new("Dashboard");
+    gtk_widget_add_css_class(heading, "page-title");
+    gtk_widget_set_halign(heading, GTK_ALIGN_START);
 
-    gtk_widget_add_css_class(
-        heading,
-        "page-title"
-    );
+    GtkWidget *subtitle = gtk_label_new(
+        "Hospital overview and emergency status");
+    gtk_widget_set_halign(subtitle, GTK_ALIGN_START);
 
-    gtk_widget_set_halign(
-        heading,
-        GTK_ALIGN_START
-    );
-
-    GtkWidget *subtitle =
-        gtk_label_new(
-            "Hospital overview and emergency status"
-        );
-
-    gtk_widget_set_halign(
-        subtitle,
-        GTK_ALIGN_START
-    );
-
+    /* Patient statistics */
     GtkWidget *metrics =
         gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
 
-    /* Total registered patients */
-    int total_patients =
-        state->hospital->patients.size;
+    int total_patients = state->hospital->patients.size;
+    int waiting_patients = state->hospital->emergency_queue.size;
 
-    /* Patients currently waiting */
-    int waiting_patients =
-        state->hospital->emergency_queue.size;
-
-    /* Count treated patients */
     int treated_patients = 0;
-
-    PatientNode *current =
-        state->hospital->patients.head;
-
-    while (current != NULL)
-    {
-        if (current->data.status == PATIENT_TREATED)
-        {
-            treated_patients++;
-        }
-
-        current = current->next;
-    }
-
-    /* Count critical patients who are still waiting */
     int critical_cases = 0;
 
-    current = state->hospital->patients.head;
+    PatientNode *patient =
+        state->hospital->patients.head;
 
-    while (current != NULL)
+    while (patient != NULL)
     {
-        if (current->data.severity == 5 &&
-            current->data.status == PATIENT_WAITING)
-        {
-            critical_cases++;
-        }
+        if (patient->data.status == PATIENT_TREATED)
+            treated_patients++;
 
-        current = current->next;
+        if (patient->data.severity == 5 &&
+            patient->data.status == PATIENT_WAITING)
+            critical_cases++;
+
+        patient = patient->next;
     }
 
-    /* Convert values to strings */
     char patient_count[32];
     char waiting_count[32];
     char treated_count[32];
     char critical_count[32];
 
-    snprintf(
-        patient_count,
-        sizeof(patient_count),
-        "%d",
-        total_patients
-    );
+    snprintf(patient_count, sizeof(patient_count), "%d", total_patients);
+    snprintf(waiting_count, sizeof(waiting_count), "%d", waiting_patients);
+    snprintf(treated_count, sizeof(treated_count), "%d", treated_patients);
+    snprintf(critical_count, sizeof(critical_count), "%d", critical_cases);
 
-    snprintf(
-        waiting_count,
-        sizeof(waiting_count),
-        "%d",
-        waiting_patients
-    );
+    gtk_box_append(GTK_BOX(metrics),
+        create_metric_card("Total Patients", patient_count));
 
-    snprintf(
-        treated_count,
-        sizeof(treated_count),
-        "%d",
-        treated_patients
-    );
+    gtk_box_append(GTK_BOX(metrics),
+        create_metric_card("Waiting Patients", waiting_count));
 
-    snprintf(
-        critical_count,
-        sizeof(critical_count),
-        "%d",
-        critical_cases
-    );
+    gtk_box_append(GTK_BOX(metrics),
+        create_metric_card("Treated Patients", treated_count));
 
-    /* Add four dashboard cards */
-    gtk_box_append(
-        GTK_BOX(metrics),
-        create_metric_card(
-            "Total Patients",
-            patient_count
-        )
-    );
+    gtk_box_append(GTK_BOX(metrics),
+        create_metric_card("Critical Cases", critical_count));
 
-    gtk_box_append(
-        GTK_BOX(metrics),
-        create_metric_card(
-            "Waiting Patients",
-            waiting_count
-        )
-    );
+    /* Doctor statistics */
+    int total_doctors = 0;
+    int available_doctors = 0;
+    int unavailable_doctors = 0;
 
-    gtk_box_append(
-        GTK_BOX(metrics),
-        create_metric_card(
-            "Treated Patients",
-            treated_count
-        )
-    );
+    DoctorNode *doctor =
+        state->hospital->doctors.head;
 
-    gtk_box_append(
-        GTK_BOX(metrics),
-        create_metric_card(
-            "Critical Cases",
-            critical_count
-        )
-    );
+    while (doctor != NULL)
+    {
+        total_doctors++;
 
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        heading
-    );
+        if (doctor->data.available)
+            available_doctors++;
+        else
+            unavailable_doctors++;
 
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        subtitle
-    );
+        doctor = doctor->next;
+    }
 
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        metrics
-    );
+    char total_doctor_count[32];
+    char available_doctor_count[32];
+    char unavailable_doctor_count[32];
+
+    snprintf(total_doctor_count, sizeof(total_doctor_count),
+             "%d", total_doctors);
+
+    snprintf(available_doctor_count, sizeof(available_doctor_count),
+             "%d", available_doctors);
+
+    snprintf(unavailable_doctor_count, sizeof(unavailable_doctor_count),
+             "%d", unavailable_doctors);
+
+    GtkWidget *doctor_heading =
+        gtk_label_new("Doctor Overview");
+
+    gtk_widget_add_css_class(doctor_heading, "section-title");
+    gtk_widget_set_halign(doctor_heading, GTK_ALIGN_START);
+
+    GtkWidget *doctor_metrics =
+        gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
+
+    gtk_box_append(GTK_BOX(doctor_metrics),
+        create_metric_card("Total Doctors", total_doctor_count));
+
+    gtk_box_append(GTK_BOX(doctor_metrics),
+        create_metric_card("Available Doctors", available_doctor_count));
+
+    gtk_box_append(GTK_BOX(doctor_metrics),
+        create_metric_card("Unavailable Doctors", unavailable_doctor_count));
+
+    gtk_box_append(GTK_BOX(state->content_area), heading);
+    gtk_box_append(GTK_BOX(state->content_area), subtitle);
+    gtk_box_append(GTK_BOX(state->content_area), metrics);
+    gtk_box_append(GTK_BOX(state->content_area), doctor_heading);
+    gtk_box_append(GTK_BOX(state->content_area), doctor_metrics);
 }
+
 
 
 /* Create sidebar */
@@ -640,8 +611,25 @@ static void load_styles(void)
         "}"
 
         ".severity-low {"
-        "  color: #16A34A;"
-        "}";
+"  color: #16A34A;"
+"}"
+
+".doctor-name {"
+"  color: #172B4D;"
+"  font-size: 16px;"
+"  font-weight: bold;"
+"}"
+
+".doctor-specialization {"
+"  color: #64748B;"
+"  font-size: 14px;"
+"}"
+
+".doctor-status {"
+"  color: #172B4D;"
+"  font-size: 13px;"
+"  font-weight: bold;"
+"}";
 
     GtkCssProvider *provider =
         gtk_css_provider_new();
@@ -662,11 +650,28 @@ static void load_styles(void)
 
 
 /* Application entry screen */
+
 void app_activate(
     GtkApplication *app,
     gpointer user_data)
 {
     AppState *state = user_data;
+
+    if (state == NULL || state->hospital == NULL)
+        return;
+
+    /* Set the default doctor storage path if not provided */
+    if (state->doctors_filepath == NULL)
+        state->doctors_filepath = "data/doctors.txt";
+
+    /* Load saved doctors */
+    if (!records_load_doctors(
+            state->doctors_filepath,
+            state->hospital))
+    {
+        g_warning("Could not load doctor records from %s",
+                  state->doctors_filepath);
+    }
 
     load_styles();
 
@@ -729,3 +734,4 @@ void app_activate(
         GTK_WINDOW(state->window)
     );
 }
+

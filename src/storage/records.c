@@ -4,8 +4,19 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <errno.h>
+
 #include "records.h"
 
+/* Check whether text contains characters that break the file format. */
+static int contains_invalid_delimiter(const char *text)
+{
+    if (text == NULL)
+        return 1;
+
+    return strpbrk(text, "|\t\r\n") != NULL;
+}
+
+/* Load patients from a file. */
 int records_load_patients(const char *filepath, Hospital *hospital)
 {
     if (filepath == NULL || filepath[0] == '\0' || hospital == NULL)
@@ -76,6 +87,7 @@ int records_load_patients(const char *filepath, Hospital *hospital)
         }
 
         char *end;
+
         errno = 0;
         long id = strtol(id_text, &end, 10);
 
@@ -124,6 +136,7 @@ int records_load_patients(const char *filepath, Hospital *hospital)
         }
 
         Patient patient = {0};
+
         patient.id = (int)id;
         patient.age = (int)age;
         patient.severity = (int)severity;
@@ -172,11 +185,7 @@ int records_load_patients(const char *filepath, Hospital *hospital)
     return 1;
 }
 
-static int contains_invalid_delimiter(const char *text)
-{
-    return strpbrk(text, "|\t\r\n") != NULL;
-}
-
+/* Save patients to a file using temporary-file replacement. */
 int records_save_patients(const char *filepath, const PatientList *patients)
 {
     if (filepath == NULL || filepath[0] == '\0' || patients == NULL)
@@ -230,6 +239,200 @@ int records_save_patients(const char *filepath, const PatientList *patients)
                     patient.complaint,
                     patient.severity,
                     status_text) < 0)
+        {
+            success = 0;
+        }
+    }
+
+    if (fclose(file) != 0)
+        success = 0;
+
+    if (!success)
+    {
+        remove(temp_path);
+        return 0;
+    }
+
+    if (rename(temp_path, filepath) != 0)
+    {
+        remove(temp_path);
+        return 0;
+    }
+
+    return 1;
+}
+
+/* Load doctors from a file into the hospital. */
+int records_load_doctors(const char *filepath, Hospital *hospital)
+{
+    if (filepath == NULL || filepath[0] == '\0' || hospital == NULL)
+        return 0;
+
+    FILE *file = fopen(filepath, "r");
+
+    if (file == NULL)
+        return errno == ENOENT;
+
+    DoctorList temporary;
+    doctor_list_init(&temporary);
+
+    char line[512];
+    int first_line = 1;
+    int success = 1;
+
+    while (fgets(line, sizeof(line), file) != NULL)
+    {
+        if (strchr(line, '\n') == NULL && !feof(file))
+        {
+            success = 0;
+            break;
+        }
+
+        line[strcspn(line, "\r\n")] = '\0';
+
+        if (first_line)
+        {
+            first_line = 0;
+
+            if (strcmp(line, "id|name|specialization|available") != 0)
+                success = 0;
+
+            if (!success)
+                break;
+
+            continue;
+        }
+
+        if (line[0] == '\0')
+        {
+            success = 0;
+            break;
+        }
+
+        char *id_text = strtok(line, "|");
+        char *name = strtok(NULL, "|");
+        char *specialization = strtok(NULL, "|");
+        char *available_text = strtok(NULL, "|");
+
+        if (id_text == NULL || name == NULL ||
+            specialization == NULL || available_text == NULL ||
+            strtok(NULL, "|") != NULL)
+        {
+            success = 0;
+            break;
+        }
+
+        char *end;
+
+        errno = 0;
+        long id = strtol(id_text, &end, 10);
+
+        if (errno || end == id_text || *end != '\0' ||
+            id <= 0 || id > INT_MAX)
+        {
+            success = 0;
+            break;
+        }
+
+        errno = 0;
+        long available = strtol(available_text, &end, 10);
+
+        if (errno || end == available_text || *end != '\0' ||
+            (available != 0 && available != 1))
+        {
+            success = 0;
+            break;
+        }
+
+        if (name[0] == '\0' || specialization[0] == '\0' ||
+            strlen(name) >= MAX_DOCTOR_NAME_LENGTH ||
+            strlen(specialization) >= MAX_SPECIALIZATION_LENGTH)
+        {
+            success = 0;
+            break;
+        }
+
+        Doctor doctor = {0};
+
+        doctor.id = (int)id;
+        doctor.available = (int)available;
+
+        strcpy(doctor.name, name);
+        strcpy(doctor.specialization, specialization);
+
+        if (!doctor_register(&temporary, doctor))
+{
+    fprintf(stderr, "Doctor load failed: duplicate ID or memory allocation failure (ID: %d)\n",
+            doctor.id);
+    success = 0;
+    break;
+}
+    }
+
+    if (ferror(file) || first_line)
+        success = 0;
+
+    fclose(file);
+
+    if (!success)
+{
+    fprintf(stderr, "Doctor file loading failed. Check header, record format, and field values.\n");
+    doctor_list_destroy(&temporary);
+    return 0;
+}
+
+    doctor_list_destroy(&hospital->doctors);
+    hospital->doctors = temporary;
+
+    return 1;
+}
+
+/* Save doctors to a file using temporary-file replacement. */
+int records_save_doctors(const char *filepath, const DoctorList *doctors)
+{
+    if (filepath == NULL || filepath[0] == '\0' || doctors == NULL)
+        return 0;
+
+    char temp_path[512];
+
+    int path_length =
+        snprintf(temp_path, sizeof(temp_path), "%s.tmp", filepath);
+
+    if (path_length < 0 || (size_t)path_length >= sizeof(temp_path))
+        return 0;
+
+    FILE *file = fopen(temp_path, "w");
+
+    if (file == NULL)
+        return 0;
+
+    int success = 1;
+
+    if (fprintf(file, "id|name|specialization|available\n") < 0)
+        success = 0;
+
+    for (DoctorNode *current = doctors->head;
+         success && current != NULL;
+         current = current->next)
+    {
+        Doctor doctor = current->data;
+
+        if (doctor.id <= 0 ||
+            (doctor.available != 0 && doctor.available != 1) ||
+            doctor.name[0] == '\0' ||
+            doctor.specialization[0] == '\0' ||
+            contains_invalid_delimiter(doctor.name) ||
+            contains_invalid_delimiter(doctor.specialization))
+        {
+            success = 0;
+            break;
+        }
+
+        if (fprintf(file, "%d|%s|%s|%d\n",
+                    doctor.id,
+                    doctor.name,
+                    doctor.specialization,
+                    doctor.available) < 0)
         {
             success = 0;
         }
