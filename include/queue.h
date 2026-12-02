@@ -18,6 +18,7 @@ void priority_queue_destroy(PriorityQueue *queue);
 int priority_queue_enqueue(PriorityQueue *queue, Patient patient);
 int priority_queue_dequeue(PriorityQueue *queue, Patient *patient);
 int priority_queue_peek(const PriorityQueue *queue, Patient *patient);
+int priority_queue_remove_by_id(PriorityQueue *queue, int patient_id);
 
 // Utility operations
 int priority_queue_is_empty(const PriorityQueue *queue);

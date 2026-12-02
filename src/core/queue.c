@@ -142,6 +142,55 @@ int priority_queue_dequeue(PriorityQueue *queue, Patient *patient)
     return 1;
 }
 
+
+int priority_queue_remove_by_id(PriorityQueue *queue, int patient_id)
+{
+    if (queue == NULL || queue->size == 0 || patient_id <= 0)
+        return 0;
+
+    int index = -1;
+
+    /* Find the patient in the heap. */
+    for (int i = 0; i < queue->size; i++)
+    {
+        if (queue->patients[i].id == patient_id)
+        {
+            index = i;
+            break;
+        }
+    }
+
+    if (index == -1)
+        return 0;
+
+    /* Replace the removed patient with the last element. */
+    queue->size--;
+
+    if (index == queue->size)
+        return 1;
+
+    queue->patients[index] = queue->patients[queue->size];
+
+    /* Restore the heap property. */
+    if (index > 0)
+    {
+        int parent = (index - 1) / 2;
+
+        if (has_higher_priority(
+                queue->patients[index],
+                queue->patients[parent]))
+        {
+            heapify_up(queue, index);
+            return 1;
+        }
+    }
+
+    heapify_down(queue, index);
+
+    return 1;
+}
+
+
 int priority_queue_peek(const PriorityQueue *queue, Patient *patient)
 {
     if (queue == NULL || patient == NULL || queue->size == 0)
