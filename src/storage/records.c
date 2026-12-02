@@ -1,3 +1,4 @@
+
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -12,7 +13,6 @@ int records_load_patients(const char *filepath, Hospital *hospital)
 
     FILE *file = fopen(filepath, "r");
 
-    // A missing file means there are no saved patients.
     if (file == NULL)
         return errno == ENOENT;
 
@@ -32,7 +32,6 @@ int records_load_patients(const char *filepath, Hospital *hospital)
 
     while (fgets(line, sizeof(line), file) != NULL)
     {
-        // Reject an overlong line.
         if (strchr(line, '\n') == NULL && !feof(file))
         {
             success = 0;
@@ -45,7 +44,7 @@ int records_load_patients(const char *filepath, Hospital *hospital)
         {
             first_line = 0;
 
-            if (strcmp(line, "id|name|age|complaint|severity") != 0)
+            if (strcmp(line, "id|name|age|complaint|severity|status") != 0)
                 success = 0;
 
             if (!success)
@@ -65,10 +64,12 @@ int records_load_patients(const char *filepath, Hospital *hospital)
         char *age_text = strtok(NULL, "|");
         char *complaint = strtok(NULL, "|");
         char *severity_text = strtok(NULL, "|");
+        char *status_text = strtok(NULL, "|");
 
         if (id_text == NULL || name == NULL ||
             age_text == NULL || complaint == NULL ||
-            severity_text == NULL || strtok(NULL, "|") != NULL)
+            severity_text == NULL || status_text == NULL ||
+            strtok(NULL, "|") != NULL)
         {
             success = 0;
             break;
@@ -102,6 +103,18 @@ int records_load_patients(const char *filepath, Hospital *hospital)
             break;
         }
 
+        PatientStatus status;
+
+        if (strcmp(status_text, "WAITING") == 0)
+            status = PATIENT_WAITING;
+        else if (strcmp(status_text, "TREATED") == 0)
+            status = PATIENT_TREATED;
+        else
+        {
+            success = 0;
+            break;
+        }
+
         if (strlen(name) >= MAX_NAME_LENGTH ||
             strlen(complaint) >= MAX_COMPLAINT_LENGTH ||
             name[0] == '\0' || complaint[0] == '\0')
@@ -114,11 +127,28 @@ int records_load_patients(const char *filepath, Hospital *hospital)
         patient.id = (int)id;
         patient.age = (int)age;
         patient.severity = (int)severity;
+        patient.status = status;
 
         strcpy(patient.name, name);
         strcpy(patient.complaint, complaint);
 
-        if (!hospital_register_patient(&temporary, patient))
+        if (!patient_register(&temporary.patients, patient))
+        {
+            success = 0;
+            break;
+        }
+
+        Patient *registered =
+            patient_find_by_id(&temporary.patients, patient.id);
+
+        if (registered == NULL)
+        {
+            success = 0;
+            break;
+        }
+
+        if (status == PATIENT_WAITING &&
+            !priority_queue_enqueue(&temporary.emergency_queue, *registered))
         {
             success = 0;
             break;
@@ -136,13 +166,11 @@ int records_load_patients(const char *filepath, Hospital *hospital)
         return 0;
     }
 
-    // Commit only after every record has loaded successfully.
     hospital_destroy(hospital);
     *hospital = temporary;
 
     return 1;
 }
-
 
 static int contains_invalid_delimiter(const char *text)
 {
@@ -156,7 +184,8 @@ int records_save_patients(const char *filepath, const PatientList *patients)
 
     char temp_path[512];
 
-    int path_length = snprintf(temp_path, sizeof(temp_path), "%s.tmp", filepath);
+    int path_length =
+        snprintf(temp_path, sizeof(temp_path), "%s.tmp", filepath);
 
     if (path_length < 0 || (size_t)path_length >= sizeof(temp_path))
         return 0;
@@ -168,7 +197,7 @@ int records_save_patients(const char *filepath, const PatientList *patients)
 
     int success = 1;
 
-    if (fprintf(file, "id|name|age|complaint|severity\n") < 0)
+    if (fprintf(file, "id|name|age|complaint|severity|status\n") < 0)
         success = 0;
 
     for (PatientNode *current = patients->head;
@@ -184,12 +213,23 @@ int records_save_patients(const char *filepath, const PatientList *patients)
             break;
         }
 
-        if (fprintf(file, "%d|%s|%d|%s|%d\n",
+        const char *status_text =
+            patient.status == PATIENT_WAITING ? "WAITING" :
+            patient.status == PATIENT_TREATED ? "TREATED" : NULL;
+
+        if (status_text == NULL)
+        {
+            success = 0;
+            break;
+        }
+
+        if (fprintf(file, "%d|%s|%d|%s|%d|%s\n",
                     patient.id,
                     patient.name,
                     patient.age,
                     patient.complaint,
-                    patient.severity) < 0)
+                    patient.severity,
+                    status_text) < 0)
         {
             success = 0;
         }

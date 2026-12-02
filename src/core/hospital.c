@@ -1,5 +1,9 @@
 #include <stddef.h>
+#include <stdio.h>
 #include "hospital.h"
+#include "records.h"
+#include "history.h"
+
 
 void hospital_init(Hospital *hospital)
 {
@@ -53,4 +57,88 @@ Patient *hospital_find_patient(Hospital *hospital, int id)
         return NULL;
 
     return patient_find_by_id(&hospital->patients, id);
+}
+
+
+
+int hospital_treat_next(
+    Hospital *hospital,
+    Patient *treated_patient,
+    const char *patients_filepath,
+    const char *history_filepath)
+{
+    if (hospital == NULL || treated_patient == NULL ||
+        patients_filepath == NULL || history_filepath == NULL)
+        return 0;
+
+    Patient next_patient;
+
+    if (!priority_queue_peek(&hospital->emergency_queue, &next_patient))
+        return 0;
+
+    Patient *registered =
+        patient_find_by_id(&hospital->patients, next_patient.id);
+
+    if (registered == NULL || registered->status != PATIENT_WAITING)
+        return 0;
+
+    // Record the history file's original size.
+    FILE *history_file = fopen(history_filepath, "a+");
+
+    if (history_file == NULL)
+        return 0;
+
+    if (fseek(history_file, 0, SEEK_END) != 0)
+    {
+        fclose(history_file);
+        return 0;
+    }
+
+    long original_history_size = ftell(history_file);
+
+    if (original_history_size < 0)
+    {
+        fclose(history_file);
+        return 0;
+    }
+
+    if (fclose(history_file) != 0)
+        return 0;
+
+    PatientStatus old_status = registered->status;
+    registered->status = PATIENT_TREATED;
+
+    // Append treatment history first.
+    if (!history_append(history_filepath, registered))
+    {
+        registered->status = old_status;
+        return 0;
+    }
+
+    // Save the updated patient registry.
+    if (!records_save_patients(patients_filepath, &hospital->patients))
+    {
+        registered->status = old_status;
+
+        // Remove the history entry if patient saving failed.
+        history_rollback(history_filepath, original_history_size);
+
+        return 0;
+    }
+
+    // Remove the treated patient from the waiting queue.
+    Patient dequeued_patient;
+
+    if (!priority_queue_dequeue(
+            &hospital->emergency_queue, &dequeued_patient))
+    {
+        registered->status = old_status;
+        records_save_patients(patients_filepath, &hospital->patients);
+        history_rollback(history_filepath, original_history_size);
+        return 0;
+    }
+
+    *treated_patient = *registered;
+
+    return 1;
 }
