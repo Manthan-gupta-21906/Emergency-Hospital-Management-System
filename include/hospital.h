@@ -4,11 +4,13 @@
 
 #include "patient.h"
 #include "queue.h"
+#include "doctor.h"
 
 typedef struct
 {
     PatientList patients;
     PriorityQueue emergency_queue;
+    DoctorList doctors;
 } Hospital;
 
 void hospital_init(Hospital *hospital);
@@ -25,5 +27,11 @@ int hospital_treat_next(
     const char *patients_filepath,
     const char *history_filepath
 );
+
+int hospital_register_doctor(Hospital *hospital, Doctor doctor);
+
+Doctor *hospital_find_doctor(Hospital *hospital, int id);
+
+int hospital_remove_doctor(Hospital *hospital, int id);
 
 #endif

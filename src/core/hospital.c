@@ -12,6 +12,7 @@ void hospital_init(Hospital *hospital)
 
     patient_list_init(&hospital->patients);
     priority_queue_init(&hospital->emergency_queue);
+    doctor_list_init(&hospital->doctors);
 }
 
 void hospital_destroy(Hospital *hospital)
@@ -21,6 +22,7 @@ void hospital_destroy(Hospital *hospital)
 
     priority_queue_destroy(&hospital->emergency_queue);
     patient_list_destroy(&hospital->patients);
+    doctor_list_destroy(&hospital->doctors);
 }
 
 int hospital_register_patient(Hospital *hospital, Patient patient)
@@ -141,4 +143,29 @@ int hospital_treat_next(
     *treated_patient = *registered;
 
     return 1;
+}
+
+
+int hospital_register_doctor(Hospital *hospital, Doctor doctor)
+{
+    if (hospital == NULL)
+        return 0;
+
+    return doctor_register(&hospital->doctors, doctor);
+}
+
+Doctor *hospital_find_doctor(Hospital *hospital, int id)
+{
+    if (hospital == NULL)
+        return NULL;
+
+    return doctor_find_by_id(&hospital->doctors, id);
+}
+
+int hospital_remove_doctor(Hospital *hospital, int id)
+{
+    if (hospital == NULL)
+        return 0;
+
+    return doctor_remove_by_id(&hospital->doctors, id);
 }
