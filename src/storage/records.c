@@ -627,15 +627,15 @@ int records_load_beds(const char *filepath, Hospital *hospital)
         }
 
         if (occupied)
-        {
-            Patient *patient = patient_find_by_id(
-                &hospital->patients, (int)patient_id);
+{
+    Patient *patient = patient_find_by_id(
+        &hospital->patients, (int)patient_id);
 
-            if (patient == NULL || patient->status != PATIENT_WAITING)
-            {
-                success = 0;
-                break;
-            }
+    if (patient == NULL)
+    {
+        success = 0;
+        break;
+    }
 
             BedNode *current = temp_beds.head;
 
