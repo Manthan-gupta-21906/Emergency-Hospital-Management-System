@@ -1,8 +1,15 @@
+
 #include <gtk/gtk.h>
+#include <stdio.h>
+
+#include "hospital.h"
+#include "records.h"
+
+#define PATIENTS_FILE "data/patients.txt"
 
 static void activate(GtkApplication *app, gpointer user_data)
 {
-    (void)user_data;  // Suppress unused parameter warning
+    (void)user_data;
 
     GtkWidget *window;
     GtkWidget *label;
@@ -10,8 +17,10 @@ static void activate(GtkApplication *app, gpointer user_data)
 
     window = gtk_application_window_new(app);
 
-    gtk_window_set_title(GTK_WINDOW(window),
-                         "Emergency Hospital Management System");
+    gtk_window_set_title(
+        GTK_WINDOW(window),
+        "Emergency Hospital Management System"
+    );
 
     gtk_window_set_default_size(GTK_WINDOW(window), 900, 600);
 
@@ -32,7 +41,22 @@ static void activate(GtkApplication *app, gpointer user_data)
 int main(int argc, char **argv)
 {
     GtkApplication *app;
+    Hospital hospital;
     int status;
+
+    // Initialize hospital data structures.
+    hospital_init(&hospital);
+
+    // Restore saved patient records.
+    if (!records_load_patients(PATIENTS_FILE, &hospital))
+    {
+        fprintf(stderr, "Error: Could not load patient records.\n");
+
+        hospital_destroy(&hospital);
+        return 1;
+    }
+
+    printf("Loaded %d patient(s).\n", hospital.patients.size);
 
     app = gtk_application_new(
         "com.ehms.hospital",
@@ -43,6 +67,14 @@ int main(int argc, char **argv)
 
     status = g_application_run(G_APPLICATION(app), argc, argv);
 
+    // Save patient records after the application exits.
+    if (!records_save_patients(PATIENTS_FILE, &hospital.patients))
+    {
+        fprintf(stderr, "Error: Could not save patient records.\n");
+        status = 1;
+    }
+
+    hospital_destroy(&hospital);
     g_object_unref(app);
 
     return status;
