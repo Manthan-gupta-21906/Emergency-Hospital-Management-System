@@ -26,12 +26,8 @@ static GtkWidget *create_metric_card(
     const char *value
 );
 
-/* Navigation callbacks */
-static void on_dashboard_clicked(GtkButton *button, gpointer user_data);
-static void on_patients_clicked(GtkButton *button, gpointer user_data);
-static void on_emergency_queue_clicked(GtkButton *button, gpointer user_data);
-static void on_doctors_clicked(GtkButton *button, gpointer user_data);
-static void on_beds_clicked(GtkButton *button, gpointer user_data);
+/* Navigation callback */
+static void on_nav_clicked(GtkButton *button, gpointer user_data);
 
 
 /* Remove the currently displayed page */
@@ -72,101 +68,37 @@ static void set_active_nav(AppState *state, int index)
 }
 
 
-/* Dashboard navigation */
-static void on_dashboard_clicked(
-    GtkButton *button,
-    gpointer user_data)
+/* Swap the content area to the requested sidebar page. */
+static void show_nav_page(AppState *state, int index)
 {
-    (void)button;
+    set_active_nav(state, index);
 
-    AppState *state = user_data;
+    if (index == NAV_DASHBOARD)
+    {
+        show_dashboard(state);
+        return;
+    }
 
-    set_active_nav(state, NAV_DASHBOARD);
-    show_dashboard(state);
+    static GtkWidget *(*const creators[5])(AppState *) = {
+        NULL,
+        patient_ui_create,
+        emergency_ui_create,
+        doctor_ui_create,
+        bed_ui_create
+    };
+
+    clear_content_area(state->content_area);
+    gtk_box_append(GTK_BOX(state->content_area), creators[index](state));
 }
 
-
-/* Patients navigation */
-static void on_patients_clicked(
-    GtkButton *button,
-    gpointer user_data)
+static void on_nav_clicked(GtkButton *button, gpointer user_data)
 {
-    (void)button;
-
     AppState *state = user_data;
 
-    set_active_nav(state, NAV_PATIENTS);
-    clear_content_area(state->content_area);
+    int index = GPOINTER_TO_INT(
+        g_object_get_data(G_OBJECT(button), "nav-index"));
 
-    GtkWidget *page = patient_ui_create(state);
-
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        page
-    );
-}
-
-
-/* Emergency queue navigation */
-static void on_emergency_queue_clicked(
-    GtkButton *button,
-    gpointer user_data)
-{
-    (void)button;
-
-    AppState *state = user_data;
-
-    set_active_nav(state, NAV_EMERGENCY);
-    clear_content_area(state->content_area);
-
-    GtkWidget *page = emergency_ui_create(state);
-
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        page
-    );
-}
-
-
-/* Doctors navigation */
-static void on_doctors_clicked(
-    GtkButton *button,
-    gpointer user_data)
-{
-    (void)button;
-
-    AppState *state = user_data;
-
-    set_active_nav(state, NAV_DOCTORS);
-    clear_content_area(state->content_area);
-
-    GtkWidget *page = doctor_ui_create(state);
-
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        page
-    );
-}
-
-
-/* Beds navigation */
-static void on_beds_clicked(
-    GtkButton *button,
-    gpointer user_data)
-{
-    (void)button;
-
-    AppState *state = user_data;
-
-    set_active_nav(state, NAV_BEDS);
-    clear_content_area(state->content_area);
-
-    GtkWidget *page = bed_ui_create(state);
-
-    gtk_box_append(
-        GTK_BOX(state->content_area),
-        page
-    );
+    show_nav_page(state, index);
 }
 
 
@@ -437,53 +369,14 @@ static GtkWidget *create_sidebar(AppState *state)
 
         state->nav_buttons[i] = button;
 
-        switch (i)
-        {
-            case NAV_DASHBOARD:
-                g_signal_connect(
-                    button,
-                    "clicked",
-                    G_CALLBACK(on_dashboard_clicked),
-                    state
-                );
-                break;
+        g_object_set_data(G_OBJECT(button), "nav-index", GINT_TO_POINTER(i));
 
-            case NAV_PATIENTS:
-                g_signal_connect(
-                    button,
-                    "clicked",
-                    G_CALLBACK(on_patients_clicked),
-                    state
-                );
-                break;
-
-            case NAV_EMERGENCY:
-                g_signal_connect(
-                    button,
-                    "clicked",
-                    G_CALLBACK(on_emergency_queue_clicked),
-                    state
-                );
-                break;
-
-            case NAV_DOCTORS:
-                g_signal_connect(
-                    button,
-                    "clicked",
-                    G_CALLBACK(on_doctors_clicked),
-                    state
-                );
-                break;
-
-            case NAV_BEDS:
-                g_signal_connect(
-                    button,
-                    "clicked",
-                    G_CALLBACK(on_beds_clicked),
-                    state
-                );
-                break;
-        }
+        g_signal_connect(
+            button,
+            "clicked",
+            G_CALLBACK(on_nav_clicked),
+            state
+        );
 
         gtk_box_append(
             GTK_BOX(sidebar),
@@ -631,8 +524,6 @@ static void load_styles(void)
 
 
 /* Application entry screen */
-
-/* Application entry screen */
 void app_activate(
     GtkApplication *app,
     gpointer user_data)
@@ -719,9 +610,9 @@ void app_activate(
     gtk_widget_set_hexpand(content, TRUE);
 
     gtk_widget_set_margin_top(content, 24);
-gtk_widget_set_margin_start(content, 24);
-gtk_widget_set_margin_end(content, 24);
-gtk_widget_set_margin_bottom(content, 24);
+    gtk_widget_set_margin_start(content, 24);
+    gtk_widget_set_margin_end(content, 24);
+    gtk_widget_set_margin_bottom(content, 24);
 
     /* Scrollable content container */
     GtkWidget *scroller =

@@ -361,12 +361,10 @@ int records_load_doctors(const char *filepath, Hospital *hospital)
         strcpy(doctor.specialization, specialization);
 
         if (!doctor_register(&temporary, doctor))
-{
-    fprintf(stderr, "Doctor load failed: duplicate ID or memory allocation failure (ID: %d)\n",
-            doctor.id);
-    success = 0;
-    break;
-}
+        {
+            success = 0;
+            break;
+        }
     }
 
     if (ferror(file) || first_line)
@@ -375,11 +373,10 @@ int records_load_doctors(const char *filepath, Hospital *hospital)
     fclose(file);
 
     if (!success)
-{
-    fprintf(stderr, "Doctor file loading failed. Check header, record format, and field values.\n");
-    doctor_list_destroy(&temporary);
-    return 0;
-}
+    {
+        doctor_list_destroy(&temporary);
+        return 0;
+    }
 
     doctor_list_destroy(&hospital->doctors);
     hospital->doctors = temporary;

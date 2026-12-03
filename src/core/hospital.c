@@ -40,9 +40,10 @@ int hospital_register_patient(Hospital *hospital, Patient patient)
     Patient *registered =
         patient_find_by_id(&hospital->patients, patient.id);
 
-    if (registered == NULL){
-    patient_remove_by_id(&hospital->patients, patient.id);
-    return 0;
+    if (registered == NULL)
+    {
+        patient_remove_by_id(&hospital->patients, patient.id);
+        return 0;
     }
 
     // Add a copy to the emergency priority queue.

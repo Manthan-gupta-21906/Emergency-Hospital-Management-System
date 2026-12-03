@@ -95,6 +95,3 @@ int history_rollback(const char *filepath, long original_size)
 
     return success;
 }
-
-
-int history_rollback(const char *filepath, long original_size);
