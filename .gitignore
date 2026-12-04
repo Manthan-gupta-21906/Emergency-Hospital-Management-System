@@ -1,29 +1,11 @@
-# Compiled files
-build/
-*.o
-*.out
-
-# Executables
-ehms
-
-# VS Code local settings
-.vscode/
-
-# Temporary files
-*.tmp
-
-.vscode
-
 # Compiled output
 build/
 *.o
 *.out
-
-# Executables
 ehms
 
-# Personal VS Code settings
-.vscode/*
+# VS Code settings
+.vscode/
 !.vscode/c_cpp_properties.json
 !.vscode/tasks.json
 !.vscode/launch.json
